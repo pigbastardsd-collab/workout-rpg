@@ -715,7 +715,7 @@ function renderHist(){
   const cnt={};for(const s of sessions)cnt[s.split||"기타"]=(cnt[s.split||"기타"]||0)+1;
   $("legend").innerHTML=SPLITS.concat(OLD_SPLITS,[["기타",col("")]]).filter(([s])=>cnt[s]).map(([s,c])=>`<span><i style="background:${c}"></i>${s} ${cnt[s]}</span>`).join("");
   const list=sorted();let html="",m="";
-  for(const s of list.slice(0,shown)){const mm=s.date.slice(0,7);if(mm!==m){m=mm;html+=`<p class="month">▶ ${+mm.slice(5)}월</p>`}
+  for(const s of list.slice(0,shown)){const mm=s.date.slice(0,7);if(mm!==m){m=mm;html+=`<p class="month">▶ ${mm.slice(0,4)!==today().slice(0,4)?mm.slice(0,4)+"년 ":""}${+mm.slice(5)}월</p>`}
     html+=cardHTML(s)}
   if(list.length>shown)html+=`<button class="btn ghost more" id="more">이전 모험 더 보기 (${list.length-shown})</button>`;
   $("list").innerHTML=html||`<div class="px empty">아직 모험 기록이 없어요.</div>`;
