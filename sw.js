@@ -1,4 +1,4 @@
-const CACHE = 'gym-pixel-v2';
+const CACHE = 'gym-pixel-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './Galmuri11.woff2', './Galmuri11-Bold.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

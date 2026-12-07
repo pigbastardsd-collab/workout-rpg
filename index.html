@@ -179,10 +179,47 @@ textarea{width:calc(100% - 8px);margin:14px 4px 0;min-height:64px;padding:10px 1
 @media(max-width:520px){.items{grid-template-columns:minmax(0,1fr)}}
 .snote{font-size:12px;color:var(--mut);margin:8px 0 0}
 .more{width:calc(100% - 8px);margin:0 4px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 4px 0}
+.seg button{min-height:42px;border:0;background:var(--panel2);box-shadow:0 4px 0 0 #000;font-weight:700;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--yel);color:var(--bg);transform:translateY(4px);box-shadow:none}
+.pnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.pnav b{font-size:17px;color:var(--yel);text-align:center;flex:1}
+.pnav button{width:44px;height:44px;border:0;background:var(--panel2);box-shadow:0 4px 0 0 #000;font-size:16px;color:var(--ink)}
+.pnav button:active{transform:translateY(4px);box-shadow:none}
+.pnav button:disabled{opacity:.3;transform:none;box-shadow:none}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .wd{font-size:11px;color:var(--mut);text-align:center;padding-bottom:2px}
+.cal .c{aspect-ratio:1;background:var(--bg);display:flex;flex-direction:column;justify-content:space-between;padding:3px 4px;font-size:11px;color:var(--dim)}
+.cal .c.on{background:var(--c);color:var(--bg);font-weight:700}
+.cal .c.td{box-shadow:inset 0 0 0 2px var(--ink)}
+.cal .c.fu{opacity:.35}
+.cal .c i{font-style:normal;font-size:10px;align-self:flex-end}
+.wk .c{aspect-ratio:auto;min-height:70px}
+.wk .c i{font-size:12px}
+.pst{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.pst div{background:var(--bg);padding:8px 10px}
+.pst b{display:block;font-size:22px;line-height:1.1;color:var(--yel)}
+.pst span{font-size:11px;color:var(--mut)}
+.pst em{font-style:normal;font-size:11px;margin-left:4px}
+.up{color:var(--lime)}.dn{color:var(--org)}
+@media(max-width:480px){.pst{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dist{display:flex;height:16px;gap:2px;margin:6px 0 6px}
+.dist i{display:block;height:100%}
+.prl{list-style:none;margin:6px 0 0;padding:0;font-size:13px}
+.prl li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:2px dotted var(--panel2)}
+.prl li:last-child{border:0}
+.prl b{color:var(--lime);white-space:nowrap}
+.h3{font-size:13px;color:var(--org);margin:14px 0 4px;font-weight:700}
 .bk{display:flex;gap:10px;flex-wrap:wrap}.bk .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;min-width:150px}
 </style>
 <section id="hist" hidden>
-  <div class="px card">
+  <div class="seg" id="hseg" role="group" aria-label="보기">
+    <button data-hv="list" aria-pressed="true">목록</button>
+    <button data-hv="week" aria-pressed="false">주간</button>
+    <button data-hv="month" aria-pressed="false">월간</button>
+  </div>
+  <div id="period"></div>
+  <div class="px card" id="heatCard">
     <h2 id="heatTitle">모험 지도</h2>
     <p class="sub">칸 하나가 하루예요. 색은 그날 던전.</p>
     <div class="heat" id="heat"></div>
@@ -270,7 +307,7 @@ const md=s=>{const d=pd(s);return (d.getMonth()+1)+"."+d.getDate()};
 const f=v=>v==null||v===""?"":(+v%1?(+v).toFixed(1).replace(/\.0$/,""):String(+v));
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-let sessions=[];let tab="log";let shown=30;let gEx=null;
+let sessions=[];let tab="log";let shown=30;let gEx=null;let hView="list";let hRef=null;
 let draft=ls.get("gym-draft")||blank();
 function blank(){return{id:null,date:today(),split:"",pt:false,note:"",items:[]}}
 function keep(){ls.set("gym-draft",draft)}
@@ -366,6 +403,8 @@ document.addEventListener("click",e=>{
   if(b.dataset.edit){const s=sessions.find(x=>x.id===b.dataset.edit);if(!s)return;draft={id:s.id,date:s.date,split:s.split||"",pt:!!s.pt,note:s.note||"",items:(s.items||[]).map(i=>({...i,done:true}))};keep();tab="log";render();window.scrollTo(0,0);return}
   if(b.dataset.rm){if(!b.classList.contains("warn")){b.classList.add("warn");b.textContent="정말 삭제?";setTimeout(()=>{b.classList.remove("warn");b.textContent="삭제"},3000);return}remove(b.dataset.rm);return}
   if(b.dataset.ex){gEx=b.dataset.ex;beep(SFX.tap);renderGrow();return}
+  if(b.dataset.hv){hView=b.dataset.hv;hRef=today();beep(SFX.tap);renderHist();return}
+  if(b.dataset.pn){const d=pd(hRef||today());if(hView==="week")d.setDate(d.getDate()+7*(+b.dataset.pn));else{d.setDate(1);d.setMonth(d.getMonth()+(+b.dataset.pn))}hRef=ymd(d);beep(SFX.tap);renderHist();return}
   if(b.id==="more"){shown+=30;renderHist();return}
   if(b.id==="save"){save();return}
 });
@@ -400,7 +439,49 @@ function showClear(gain,before,after){
 function remove(id){sessions=sessions.filter(s=>s.id!==id);persist();beep(SFX.hit);renderAll();toast("삭제했어요")}
 
 /* ---------- 모험일지 ---------- */
+function cardHTML(s){
+  return `<article class="px sess" style="--c:${col(s.split)}"><div class="sh"><span class="d">${esc(md(s.date))}</span><span class="tag">${WD[pd(s.date).getDay()]} · ${esc(s.split||"자유")}</span>${s.pt?`<span class="badge">PT</span>`:""}<span class="xp">+${sexp(s)}</span>
+    <span class="acts"><button data-edit="${esc(s.id)}">수정</button><button data-rm="${esc(s.id)}">삭제</button></span></div>
+    ${(s.items||[]).length?`<ul class="items">${s.items.map(i=>`<li><span>${esc(i.n)}</span><span>${i.w!=null?esc(f(i.w))+"kg ":""}${i.r!=null?esc(f(i.r)):""}${i.s!=null?"×"+esc(f(i.s)):""}</span></li>`).join("")}</ul>`:""}
+    ${s.note?`<p class="snote">${esc(s.note)}</p>`:""}</article>`}
+const setsOf=s=>(s.items||[]).reduce((a,i)=>a+(i.r!=null||i.w!=null?(+i.s||3):0),0);
+function periodRange(ref,view,shift){const d=pd(ref);let a,b;
+  if(view==="week"){a=pd(monday(d));a.setDate(a.getDate()+7*shift);b=new Date(a);b.setDate(a.getDate()+6)}
+  else{a=new Date(d.getFullYear(),d.getMonth()+shift,1);b=new Date(a.getFullYear(),a.getMonth()+1,0)}
+  return[ymd(a),ymd(b)]}
+function periodStats(a,b){const ss=sessions.filter(s=>s.date>=a&&s.date<=b);
+  return{ss,days:new Set(ss.map(s=>s.date)).size,n:ss.length,sets:ss.reduce((x,s)=>x+setsOf(s),0),exp:ss.reduce((x,s)=>x+sexp(s),0)}}
+function renderPeriod(){
+  const ref=hRef||today(),wk=hView==="week";const[a,b]=periodRange(ref,hView,0);const[pa,pb]=periodRange(ref,hView,-1);
+  const cur=periodStats(a,b),prev=periodStats(pa,pb);const t=today();
+  const label=wk?`${md(a)} ~ ${md(b)}${a<=t&&t<=b?" (이번 주)":""}`:`${a.slice(0,4)}년 ${+a.slice(5,7)}월${a.slice(0,7)===t.slice(0,7)?" (이번 달)":""}`;
+  const byDay={};for(const s of cur.ss)(byDay[s.date]=byDay[s.date]||[]).push(s);
+  let cells=["월","화","수","목","금","토","일"].map(w=>`<span class="wd">${w}</span>`).join("");
+  const first=pd(a);if(!wk)for(let i=0;i<(first.getDay()+6)%7;i++)cells+=`<span></span>`;
+  for(let d=new Date(first);ymd(d)<=b;d.setDate(d.getDate()+1)){const ds=ymd(d),s=byDay[ds];
+    cells+=`<span class="c${s?" on":""}${ds===t?" td":""}${ds>t?" fu":""}" style="--c:${s?col(s[0].split):"transparent"}" title="${esc(md(ds))}">${d.getDate()}${s?`<i>${esc(s[0].split||"운동")}${s[0].pt?" PT":""}</i>`:""}</span>`}
+  const diff=(x,y)=>{const d=x-y;return d?`<em class="${d>0?"up":"dn"}">${d>0?"▲":"▼"}${Math.abs(d).toLocaleString()}</em>`:""};
+  const pw=wk?"지난주":"지난달";
+  const cnt={};for(const s of cur.ss){const k=s.split||"기타";cnt[k]=(cnt[k]||0)+1}
+  const order=SPLITS.concat(OLD_SPLITS,[["기타",col("")]]).filter(([k])=>cnt[k]);
+  const dist=cur.n?`<p class="h3">던전 비율</p><div class="dist">${order.map(([k,c])=>`<i style="flex:${cnt[k]};background:${c}" title="${esc(k)} ${cnt[k]}"></i>`).join("")}</div><div class="legend" style="margin-top:4px">${order.map(([k,c])=>`<span><i style="background:${c}"></i>${esc(k)} ${cnt[k]}</span>`).join("")}</div>`:"";
+  const best={};for(const s of sessions.filter(s=>s.date<a))for(const i of s.items||[])if(i.w!=null&&+i.w>0)best[i.n]=Math.max(best[i.n]||0,+i.w);
+  const prs={};for(const s of cur.ss.slice().sort((x,y)=>x.date<y.date?-1:1))for(const i of s.items||[]){if(i.n==="턱걸이"||i.w==null||!(+i.w>0))continue;const old=best[i.n]||0;if(old>0&&+i.w>old&&(!prs[i.n]||+i.w>prs[i.n].to))prs[i.n]={from:prs[i.n]?prs[i.n].from:old,to:+i.w}}
+  const prList=Object.entries(prs);
+  const pr=prList.length?`<p class="h3">신기록</p><ul class="prl">${prList.map(([n,v])=>`<li><span>${esc(n)}</span><b>${esc(f(v.from))} → ${esc(f(v.to))}kg</b></li>`).join("")}</ul>`:"";
+  const isNow=wk?b>=t:a.slice(0,7)>=t.slice(0,7);
+  const list=cur.ss.slice().sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:(x.id<y.id?1:-1));
+  $("period").innerHTML=`<div class="px card"><div class="pnav"><button data-pn="-1" aria-label="${wk?"이전 주":"이전 달"}">◀</button><b>${esc(label)}</b><button data-pn="1" aria-label="${wk?"다음 주":"다음 달"}"${isNow?" disabled":""}>▶</button></div>
+    <div class="cal${wk?" wk":""}">${cells}</div>
+    <div class="pst"><div><b>${cur.days}일</b><span>출석</span>${diff(cur.days,prev.days)}</div><div><b>${cur.n}</b><span>퀘스트</span>${diff(cur.n,prev.n)}</div><div><b>${cur.sets.toLocaleString()}</b><span>총 세트</span>${diff(cur.sets,prev.sets)}</div><div><b>+${cur.exp.toLocaleString()}</b><span>획득 EXP</span></div></div>
+    <p class="sub" style="margin:0">▲▼는 ${pw}와 비교한 숫자예요.${wk?` 주 3회 목표 ${cur.days>=3?"달성!":`까지 ${3-cur.days}일 남았어요.`}`:""}</p>
+    ${dist}${pr}</div>
+    ${list.length?list.map(cardHTML).join(""):`<div class="px empty">${wk?"이 주":"이 달"}에는 모험 기록이 없어요.</div>`}`;
+}
 function renderHist(){
+  for(const x of document.querySelectorAll("[data-hv]"))x.setAttribute("aria-pressed",x.dataset.hv===hView);
+  const lv=hView==="list";$("heatCard").hidden=!lv;$("list").hidden=!lv;$("period").hidden=lv;
+  if(!lv){renderPeriod();return}
   const days={};for(const s of sessions)(days[s.date]=days[s.date]||[]).push(s);
   const yr=today().slice(0,4);const start=new Date(+yr,0,1);start.setDate(start.getDate()-((start.getDay()+6)%7));
   const end=pd(today());const C=12,G=3;let cells="",labels="";let d=new Date(start);let w=0,lastM=-1;
@@ -417,10 +498,7 @@ function renderHist(){
   $("legend").innerHTML=SPLITS.concat(OLD_SPLITS,[["기타",col("")]]).filter(([s])=>cnt[s]).map(([s,c])=>`<span><i style="background:${c}"></i>${s} ${cnt[s]}</span>`).join("");
   const list=sorted();let html="",m="";
   for(const s of list.slice(0,shown)){const mm=s.date.slice(0,7);if(mm!==m){m=mm;html+=`<p class="month">▶ ${+mm.slice(5)}월</p>`}
-    html+=`<article class="px sess" style="--c:${col(s.split)}"><div class="sh"><span class="d">${esc(md(s.date))}</span><span class="tag">${WD[pd(s.date).getDay()]} · ${esc(s.split||"자유")}</span>${s.pt?`<span class="badge">PT</span>`:""}<span class="xp">+${sexp(s)}</span>
-    <span class="acts"><button data-edit="${esc(s.id)}">수정</button><button data-rm="${esc(s.id)}">삭제</button></span></div>
-    ${(s.items||[]).length?`<ul class="items">${s.items.map(i=>`<li><span>${esc(i.n)}</span><span>${i.w!=null?esc(f(i.w))+"kg ":""}${i.r!=null?esc(f(i.r)):""}${i.s!=null?"×"+esc(f(i.s)):""}</span></li>`).join("")}</ul>`:""}
-    ${s.note?`<p class="snote">${esc(s.note)}</p>`:""}</article>`}
+    html+=cardHTML(s)}
   if(list.length>shown)html+=`<button class="btn ghost more" id="more">이전 모험 더 보기 (${list.length-shown})</button>`;
   $("list").innerHTML=html||`<div class="px empty">아직 모험 기록이 없어요.</div>`;
 }
