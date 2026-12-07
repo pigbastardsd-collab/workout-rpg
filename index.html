@@ -151,6 +151,10 @@ textarea{width:calc(100% - 8px);margin:14px 4px 0;min-height:64px;padding:10px 1
     <button class="btn" type="submit">추가</button>
   </form>
   <datalist id="names"></datalist>
+  <div class="watch">
+    <button class="btn ghost" id="hwBtn" type="button">⌚ 워치 기록 붙여넣기</button>
+    <div id="hwBox"></div>
+  </div>
   <textarea id="note" placeholder="모험 메모 (컨디션, 기구 번호 등)"></textarea>
   <button class="btn big" id="save">퀘스트 완료!</button>
 </section>
@@ -311,6 +315,14 @@ textarea{width:calc(100% - 8px);margin:14px 4px 0;min-height:64px;padding:10px 1
 .tl small{display:block;color:var(--mut);font-size:11px}
 .tl .dot{display:block;width:10px;height:10px;background:var(--lime);margin:0 auto}
 .mini-sp svg{width:30px;height:36px}
+.watch{margin:14px 4px 0}
+.watch .btn{width:100%}
+.hwchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.hwchips span{background:var(--bg);padding:4px 8px;font-size:12px;color:var(--cyan)}
+.hwchips span b{color:var(--ink)}
+.hwchips button{border:0;background:transparent;color:var(--mut);font-size:12px;min-height:30px}
+.hwpaste{display:flex;gap:8px;margin-top:8px}.hwpaste input{flex:1;min-height:44px;padding:0 10px;border:0;background:var(--panel2);box-shadow:inset 0 0 0 2px var(--dim);font-size:16px}
+.hwline{font-size:12px;color:var(--cyan);margin:8px 0 0}
 .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,60px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 18px;font-weight:700;box-shadow:0 4px 0 0 #000;transition:.2s steps(3);pointer-events:none;z-index:9}
 .toast.on{transform:translate(-50%,0);opacity:1}
 .pop{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:rgba(26,28,44,.85);padding:20px}
@@ -349,7 +361,7 @@ const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return 
 
 let sessions=[];let tab="log";let shown=30;let gEx=null;let hView="list";let hRef=null;
 let draft=ls.get("gym-draft")||blank();
-function blank(){return{id:null,date:today(),split:"",pt:false,note:"",items:[]}}
+function blank(){return{id:null,date:today(),split:"",pt:false,note:"",items:[],hw:null}}
 function keep(){ls.set("gym-draft",draft)}
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),1800)}
 
@@ -616,7 +628,7 @@ function renderHero(){
 
 /* ---------- 퀘스트 ---------- */
 function renderLog(){
-  $("date").value=draft.date;$("pt").checked=!!draft.pt;$("note").value=draft.note||"";
+  $("date").value=draft.date;$("pt").checked=!!draft.pt;$("note").value=draft.note||"";renderHW(false);
   $("splits").innerHTML=SPLITS.map(([s,c])=>`<button class="chip" style="--c:${c}" data-split="${s}" aria-pressed="${draft.split===s}">${s}</button>`).join("");
   const done=draft.items.filter(i=>i.done).length,tot=draft.items.length;
   $("qhead").innerHTML=draft.split||tot?`<div class="qhead"><b>${esc(draft.split||"자유")} 던전</b><span style="display:flex;gap:8px;align-items:center"><span class="qbar">${draft.items.map(i=>`<i class="${i.done?"on":""}"></i>`).join("")}</span><span style="font-size:13px;color:var(--mut)">${done}/${tot}</span></span></div>`:"";
@@ -647,9 +659,11 @@ document.addEventListener("click",e=>{
   if(b.dataset.done){const it=draft.items[+b.dataset.done];it.done=!it.done;keep();if(it.done)beep(SFX.coin);renderLog();return}
   if(b.dataset.del){draft.items.splice(+b.dataset.del,1);keep();beep(SFX.hit);renderLog();return}
   if(b.dataset.d){const it=draft.items[+b.dataset.i],k=b.dataset.k;let v=(+it[k]||0)+(+b.dataset.d);if(v<0)v=0;it[k]=Math.round(v*10)/10;keep();$("f"+b.dataset.i+k).value=f(it[k]);beep(SFX.tap);return}
-  if(b.dataset.edit){const s=sessions.find(x=>x.id===b.dataset.edit);if(!s)return;draft={id:s.id,date:s.date,split:s.split||"",pt:!!s.pt,note:s.note||"",items:(s.items||[]).map(i=>({...i,done:true}))};keep();tab="log";render();window.scrollTo(0,0);return}
+  if(b.dataset.edit){const s=sessions.find(x=>x.id===b.dataset.edit);if(!s)return;draft={id:s.id,date:s.date,split:s.split||"",pt:!!s.pt,note:s.note||"",hw:s.hw||null,items:(s.items||[]).map(i=>({...i,done:true}))};keep();tab="log";render();window.scrollTo(0,0);return}
   if(b.dataset.rm){if(!b.classList.contains("warn")){b.classList.add("warn");b.textContent="정말 삭제?";setTimeout(()=>{b.classList.remove("warn");b.textContent="삭제"},3000);return}remove(b.dataset.rm);return}
   if(b.dataset.ex){gEx=b.dataset.ex;beep(SFX.tap);renderGrow();return}
+  if(b.id==="hwBtn"){(async()=>{let t="";try{t=await navigator.clipboard.readText()}catch(e){}if(!t||!applyHW(t)){renderHW(true);const i=$("hwIn");if(i)i.focus()}})();return}
+  if(b.dataset.hwdel){draft.hw=null;keep();renderHW(false);return}
   if(b.dataset.guide){openGuide(b.dataset.guide);return}
   if(b.id==="gGuide"){if(gEx)openGuide(gEx);return}
   if(b.dataset.gclose){$("guide").hidden=true;return}
@@ -665,6 +679,7 @@ document.addEventListener("input",e=>{const t=e.target;
   else if(t.id==="gnote"){const ns=ls.get("gym-notes")||{};const v=t.value;if(v.trim())ns[t.dataset.gname]=v;else delete ns[t.dataset.gname];ls.set("gym-notes",ns)}});
 $("date").addEventListener("change",e=>{draft.date=e.target.value||today();keep();renderLog()});
 $("pt").addEventListener("change",e=>{draft.pt=e.target.checked;keep()});
+document.addEventListener("submit",e=>{if(e.target.id==="hwForm"){e.preventDefault();applyHW($("hwIn").value)}});
 $("addForm").addEventListener("submit",e=>{e.preventDefault();const n=$("addName").value.trim();if(!n)return;const p=lastOf(n,draft.date);
   draft.items.push({n,r:p?.r??null,s:p?.s??null,w:p?.w??null,done:false});$("addName").value="";keep();beep(SFX.tap);renderLog()});
 $("pop").addEventListener("click",()=>{$("pop").hidden=true});
@@ -678,7 +693,7 @@ function save(){
   if(!items.length&&!draft.note){toast("몬스터(종목)를 하나 이상 넣어주세요");return}
   const editing=!!draft.id;const before=lvOf(totalExp());
   let id=draft.id;if(!id){id=draft.date;let k=2;while(sessions.some(s=>s.id===id))id=draft.date+"-"+k++}
-  const doc={id,date:draft.date,split:draft.split,pt:!!draft.pt,items};if(draft.note)doc.note=draft.note;
+  const doc={id,date:draft.date,split:draft.split,pt:!!draft.pt,items};if(draft.note)doc.note=draft.note;if(draft.hw)doc.hw=draft.hw;
   sessions=sessions.filter(s=>s.id!==id).concat(doc);persist();
   draft=blank();keep();
   const after=lvOf(totalExp());
@@ -695,11 +710,20 @@ function showClear(gain,before,after){
 function remove(id){sessions=sessions.filter(s=>s.id!==id);persist();beep(SFX.hit);renderAll();toast("삭제했어요")}
 
 /* ---------- 모험일지 ---------- */
+function parseHW(txt){const m=String(txt||"").match(/WRPG[^\d]*([\d.]+)[^\d]+([\d.]+)[^\d]+([\d.]+)[^\d]+([\d.]+)/i);if(!m)return null;
+  const r=v=>Math.round(parseFloat(v));const o={min:r(m[1]),avg:r(m[2]),max:r(m[3]),kcal:r(m[4])};
+  if([o.min,o.avg,o.max,o.kcal].some(v=>!isFinite(v)||v<0)||o.min>600||o.max>250)return null;return o}
+function hwText(h){if(!h)return"";const a=[];if(h.min)a.push(`${h.min}분`);if(h.avg)a.push(`심박 평균 ${h.avg}`);if(h.max)a.push(`최고 ${h.max}`);if(h.kcal)a.push(`${h.kcal}kcal`);return a.join(" · ")}
+function renderHW(paste){const h=draft.hw;
+  $("hwBox").innerHTML=(h?`<div class="hwchips"><span>⏱ <b>${esc(h.min)}</b>분</span><span>❤ 평균 <b>${esc(h.avg)}</b> · 최고 <b>${esc(h.max)}</b></span><span>🔥 <b>${esc(h.kcal)}</b>kcal</span><button data-hwdel="1">지우기</button></div>`:"")
+   +(paste?`<form class="hwpaste" id="hwForm"><input id="hwIn" placeholder="여기에 길게 눌러 붙여넣기" autocomplete="off"><button class="btn" type="submit">넣기</button></form>`:"")}
+function applyHW(txt){const h=parseHW(txt);if(!h){toast("워치 기록을 찾지 못했어요. 단축어를 먼저 실행해 주세요");return false}
+  draft.hw=h;keep();renderHW(false);beep(SFX.coin);toast("워치 기록을 붙였어요");return true}
 function cardHTML(s){
   return `<article class="px sess" style="--c:${col(s.split)}"><div class="sh"><span class="d">${esc(md(s.date))}</span><span class="tag">${WD[pd(s.date).getDay()]} · ${esc(s.split||"자유")}</span>${s.pt?`<span class="badge">PT</span>`:""}<span class="xp">+${sexp(s)}</span>
     <span class="acts"><button data-edit="${esc(s.id)}">수정</button><button data-rm="${esc(s.id)}">삭제</button></span></div>
     ${(s.items||[]).length?`<ul class="items">${s.items.map(i=>`<li><span>${esc(i.n)}</span><span>${i.w!=null?esc(f(i.w))+"kg ":""}${i.r!=null?esc(f(i.r)):""}${i.s!=null?"×"+esc(f(i.s)):""}</span></li>`).join("")}</ul>`:""}
-    ${s.note?`<p class="snote">${esc(s.note)}</p>`:""}</article>`}
+    ${s.hw?`<p class="hwline">⌚ ${esc(hwText(s.hw))}</p>`:""}${s.note?`<p class="snote">${esc(s.note)}</p>`:""}</article>`}
 const setsOf=s=>(s.items||[]).reduce((a,i)=>a+(i.r!=null||i.w!=null?(+i.s||3):0),0);
 function periodRange(ref,view,shift){const d=pd(ref);let a,b;
   if(view==="week"){a=pd(monday(d));a.setDate(a.getDate()+7*shift);b=new Date(a);b.setDate(a.getDate()+6)}
@@ -730,7 +754,7 @@ function renderPeriod(){
   $("period").innerHTML=`<div class="px card"><div class="pnav"><button data-pn="-1" aria-label="${wk?"이전 주":"이전 달"}">◀</button><b>${esc(label)}</b><button data-pn="1" aria-label="${wk?"다음 주":"다음 달"}"${isNow?" disabled":""}>▶</button></div>
     <div class="cal${wk?" wk":""}">${cells}</div>
     <div class="pst"><div><b>${cur.days}일</b><span>출석</span>${diff(cur.days,prev.days)}</div><div><b>${cur.n}</b><span>퀘스트</span>${diff(cur.n,prev.n)}</div><div><b>${cur.sets.toLocaleString()}</b><span>총 세트</span>${diff(cur.sets,prev.sets)}</div><div><b>+${cur.exp.toLocaleString()}</b><span>획득 EXP</span></div></div>
-    <p class="sub" style="margin:0">▲▼는 ${pw}와 비교한 숫자예요.${wk?` 주 3회 목표 ${cur.days>=3?"달성!":`까지 ${3-cur.days}일 남았어요.`}`:""}</p>
+    ${(()=>{const mins=cur.ss.reduce((a,s)=>a+((s.hw&&s.hw.min)||0),0),kc=cur.ss.reduce((a,s)=>a+((s.hw&&s.hw.kcal)||0),0),hs=cur.ss.filter(s=>s.hw&&s.hw.avg);return mins||kc?`<p class="hwline" style="margin:0 0 6px">⌚ 워치 기록 · 총 ${mins}분 · ${kc.toLocaleString()}kcal${hs.length?` · 평균 심박 ${Math.round(hs.reduce((a,s)=>a+s.hw.avg,0)/hs.length)}`:""}</p>`:""})()}<p class="sub" style="margin:0">▲▼는 ${pw}와 비교한 숫자예요.${wk?` 주 3회 목표 ${cur.days>=3?"달성!":`까지 ${3-cur.days}일 남았어요.`}`:""}</p>
     ${dist}${pr}</div>
     ${list.length?list.map(cardHTML).join(""):`<div class="px empty">${wk?"이 주":"이 달"}에는 모험 기록이 없어요.</div>`}`;
 }
@@ -822,7 +846,7 @@ $("bkFile").addEventListener("change",async e=>{
   const fl=e.target.files&&e.target.files[0];e.target.value="";if(!fl)return;
   try{const j=JSON.parse(await fl.text());const arr=Array.isArray(j)?j:j.sessions;if(!Array.isArray(arr))throw 0;
     const ok=arr.filter(x=>x&&typeof x.date==="string"&&/^\d{4}-\d{2}-\d{2}/.test(x.date)).map(x=>{const o={id:String(x.id||x.date),date:x.date.slice(0,10),split:String(x.split||""),pt:!!x.pt,
-      items:Array.isArray(x.items)?x.items.filter(i=>i&&i.n).map(i=>{const q={n:String(i.n),r:i.r==null?null:+i.r,s:i.s==null?null:+i.s,w:i.w==null?null:+i.w};if(i.x)q.x=String(i.x);return q}):[]};if(x.note)o.note=String(x.note);return o});
+      items:Array.isArray(x.items)?x.items.filter(i=>i&&i.n).map(i=>{const q={n:String(i.n),r:i.r==null?null:+i.r,s:i.s==null?null:+i.s,w:i.w==null?null:+i.w};if(i.x)q.x=String(i.x);return q}):[]};if(x.note)o.note=String(x.note);if(x.hw&&typeof x.hw==="object"){const h={};for(const k of["min","avg","max","kcal"])if(isFinite(+x.hw[k]))h[k]=Math.round(+x.hw[k]);o.hw=h}return o});
     if(j&&j.notes&&typeof j.notes==="object"){const ns=ls.get("gym-notes")||{};for(const[k,v]of Object.entries(j.notes))if(typeof v==="string")ns[String(k)]=v;ls.set("gym-notes",ns)}
     const before=lvOf(totalExp());const map=new Map(sessions.map(s=>[s.id,s]));let add=0;for(const s of ok){if(!map.has(s.id))add++;map.set(s.id,s)}
     sessions=[...map.values()];persist();renderAll();const after=lvOf(totalExp());
